@@ -1,0 +1,23 @@
+{
+  "name": "fest-photo-booth-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "backend:dev": "node backend/src/server.mjs",
+    "backend:check": "node --check backend/src/server.mjs && node --check backend/src/app.mjs && node --check backend/src/routes/sessions.mjs && node --check backend/src/routes/payment.mjs && node --check backend/src/routes/tokens.mjs && node --check backend/src/routes/print-queue.mjs",
+    "backend:test": "node --test backend/test",
+    "firebase:seed": "node firebase/scripts/seed.mjs",
+    "firebase:rules:check": "node firebase/scripts/check-rules.mjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.4.7",
+    "express": "^5.2.1",
+    "firebase-admin": "^13.0.2",
+    "helmet": "^8.2.0",
+    "nanoid": "^3.3.13",
+    "qrcode": "^1.5.4",
+    "zod": "^4.4.3"
+  }
+}

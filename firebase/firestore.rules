@@ -1,0 +1,118 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isBoothForEvent(eventId) {
+      return signedIn()
+        && request.auth.token.role == 'booth'
+        && request.auth.token.eventId == eventId;
+    }
+
+    function validPaymentStatus(value) {
+      return value in ['waiting_for_payment', 'paid', 'payment_failed', 'amount_mismatch'];
+    }
+
+    function validSessionStatus(value) {
+      return value in [
+        'created',
+        'waiting_for_payment',
+        'paid',
+        'countdown',
+        'capturing',
+        'processing',
+        'uploading',
+        'ready_for_download',
+        'queued_for_print',
+        'printed',
+        'collected',
+        'payment_failed',
+        'expired',
+        'amount_mismatch',
+        'payment_issue'
+      ];
+    }
+
+    function validUploadStatus(value) {
+      return value in ['pending_upload', 'uploading', 'uploaded', 'upload_failed', 'retrying'];
+    }
+
+    function validPrintStatus(value) {
+      return value in [
+        'uploading',
+        'ready_to_print',
+        'printing',
+        'printed',
+        'collected',
+        'skipped',
+        'reprint_requested',
+        'failed'
+      ];
+    }
+
+    function validSessionShape(data) {
+      return validPaymentStatus(data.paymentStatus)
+        && validSessionStatus(data.sessionStatus)
+        && validUploadStatus(data.uploadStatus)
+        && validPrintStatus(data.printStatus)
+        && data.galleryToken is string
+        && data.amount is number
+        && data.currency == 'INR';
+    }
+
+    match /events/{eventId} {
+      allow read: if isAdmin() || isBoothForEvent(eventId);
+      allow create, update, delete: if isAdmin();
+
+      match /packages/{packageId} {
+        allow read: if isAdmin() || isBoothForEvent(eventId) || resource.data.active == true;
+        allow write: if isAdmin();
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isAdmin() || isBoothForEvent(eventId);
+        allow create: if (isAdmin() || isBoothForEvent(eventId))
+          && validSessionShape(request.resource.data);
+        allow update: if isAdmin()
+          || (
+            isBoothForEvent(eventId)
+            && validSessionShape(request.resource.data)
+            && request.resource.data.paymentStatus == resource.data.paymentStatus
+            && request.resource.data.amount == resource.data.amount
+            && request.resource.data.currency == resource.data.currency
+          );
+        allow delete: if false;
+
+        match /photos/{photoId} {
+          allow read: if isAdmin() || isBoothForEvent(eventId);
+          allow create, update: if isAdmin() || isBoothForEvent(eventId);
+          allow delete: if false;
+        }
+      }
+
+      match /printQueue/{token} {
+        allow read: if isAdmin() || isBoothForEvent(eventId);
+        allow create, update: if isAdmin();
+        allow delete: if false;
+      }
+
+      match /paymentLogs/{paymentId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
+
+      match /operatorLogs/{logId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() || isBoothForEvent(eventId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}
